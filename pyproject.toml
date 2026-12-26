@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "noclawd"
+version = "0.1.0"
+description = "A CLI coding agent built on the Mindchan SDK — Claude-Code-style chat, skills, and MCP support."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Kandarpa" }]
+dependencies = [
+    "mindchan",
+    "typer>=0.12",
+    "rich",
+    "openai>=1.40",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+noclawd = "noclawd.cli.main:entrypoint"
+
+[tool.setuptools]
+packages = [
+    "noclawd",
+    "noclawd.agent",
+    "noclawd.skills",
+    "noclawd.mcp",
+    "noclawd.cli",
+]
