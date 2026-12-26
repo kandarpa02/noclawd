@@ -1,0 +1,133 @@
+"""Noclawd agent core.
+
+Builds a fully-wired Mindchan client (skills, MCP, workspace DB, memory)
+and drives a Claude-Code-style task loop for the CLI.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Any
+
+from mindchan import MindchanClient, SQLiteStore
+from mindchan.mcp import MCPManager
+
+from .config import NoclawdConfig
+from .prompts import build_instructions
+from .verification import run_verification_gates
+
+
+def _dynamic_instructions(_context: Any, _agent: Any) -> str:
+    """Per-turn system prompt: noclawd identity + live skill catalog.
+
+    Built self-contained (no Mindchan identity files) so noclawd answers
+    "who are you?" as noclawd, not the raw model. The skill catalog is
+    recomputed every turn, so a skill installed/created mid-session is
+    discoverable immediately while provider prompt caching is preserved
+    when the catalog text is unchanged.
+    """
+    return build_instructions()
+
+
+def _make_terminal_approval():
+    """Terminal y/N approval handler for manual permission mode."""
+
+    async def _handler(request: Any) -> bool:
+        operation = getattr(request, "operation", str(request))
+        parameters = getattr(request, "parameters", {})
+        impact = getattr(request, "impact", "")
+        print(f"\n[noclawd] Approval required: {operation}", flush=True)
+        if isinstance(parameters, dict):
+            for key, value in list(parameters.items())[:8]:
+                print(f"  {key}: {value}", flush=True)
+        if impact:
+            print(f"  impact: {impact}", flush=True)
+        answer = input("[noclawd] Allow? [y/N] ").strip().lower()
+        return answer in ("y", "yes")
+
+    return _handler
+
+
+def build_client(
+    config: NoclawdConfig,
+    *,
+    permission_mode: str | None = None,
+    interactive_approvals: bool = True,
+) -> MindchanClient:
+    """Create a MindchanClient wired for noclawd.
+
+    - Workspace honors MINDCHAN_WORKSPACE (default: cwd).
+    - Personal skills come from config.skills_dir or ~/.mindchan/skills.
+    - MCP servers load from config.mcp_config_dir (Claude-style JSON).
+    - Manual permission mode gets a terminal y/N approval prompt.
+    """
+    mode = permission_mode or config.permission_mode
+    os.environ.setdefault("MINDCHAN_WORKSPACE", config.workspace)
+    if config.skills_dir is not None:
+        os.environ["MINDCHAN_SKILLS_DIR"] = str(config.skills_dir)
+
+    client = MindchanClient(
+        base_url=config.base_url,
+        api_key=config.api_key,
+        memory=SQLiteStore(str(config.storage_path)),
+        mcp_manager=MCPManager(config_dir=str(config.mcp_config_dir)),
+        permission_mode=mode,
+        medium_risk=config.medium_risk,
+        max_turns=config.max_turns,
+        verbose=config.verbose,
+        approval_handler=_make_terminal_approval()
+        if interactive_approvals and mode == "manual"
+        else None,
+    )
+    client.instructions = _dynamic_instructions
+    return client
+
+
+async def run_task(
+    client: MindchanClient,
+    message: str,
+    model: str,
+    *,
+    session_id: str = "default",
+    user_id: str = "local",
+    verify: bool = True,
+    workspace: str | None = None,
+) -> str:
+    """Run one agent task, streaming tool/agent events when verbose.
+
+    When ``verify`` is True, verification gates (git status + project tests)
+    are executed after the agent completes, and the resulting report is
+    appended to the final output so evidence is always visible.
+    """
+    result = await client.chat_box(
+        model,
+        message,
+        session_id=session_id,
+        user_id=user_id,
+    )
+    async for event in result.stream_events():
+        if not client.verbose:
+            continue
+        etype = event.type
+        if etype == "raw_response_event":
+            from openai.types.responses import ResponseTextDeltaEvent
+
+            if isinstance(event.data, ResponseTextDeltaEvent):
+                print(event.data.delta, end="", flush=True)
+        elif etype == "run_item_stream_event":
+            item_type = event.item.type
+            if item_type == "tool_call_item":
+                print(f"\n[tool] {event.item.raw_item.name}()", flush=True)
+            elif item_type == "tool_call_output_item":
+                print(f"[result] {event.item.output[:200]}", flush=True)
+
+    output = result.final_output
+
+    if verify:
+        ws = workspace or os.environ.get("MINDCHAN_WORKSPACE", ".")
+        report = run_verification_gates(ws)
+        output = f"{output}\n{report.summary()}"
+        if not report.ok and report.failures:
+            print(report.summary(), flush=True)
+
+    return output
