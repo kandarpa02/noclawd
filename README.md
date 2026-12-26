@@ -1,1 +1,100 @@
 # noclawd
+
+A CLI coding agent built on the **Mindchan SDK** — mirrors the shape of Claude Code:
+an interactive chat loop plus one-shot task execution, with skill + MCP support,
+persistent session/resume via SQLite memory, verification gates, and git hooks.
+
+## Install
+
+```bash
+pip install -e .
+# mindchan pulls from the git requirements
+```
+
+or run in place:
+
+```bash
+export PYTHONPATH=/home/kandarpa/openmachine
+python -m noclawd --help
+```
+
+## Configure
+
+Create `.noclawd/config.json` in your working directory (or pass `--config`):
+
+```json
+{
+  "base_url": "https://api.openai.com/v1",
+  "api_key": "sk-...",
+  "model": "gpt-4o",
+  "permission_mode": "auto",
+  "workspace": "."
+}
+```
+
+Env vars `MINDCHAN_BASE_URL`, `MINDCHAN_API_KEY`, `MINDCHAN_SKILLS_DIR`,
+`MINDCHAN_MCP_CONFIG_DIR` are honored as defaults.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `noclawd run <message>` | One-shot task, prints final output |
+| `noclawd chat` | Interactive REPL with `/skills` `/mcp` `/clear` `/status` `/exit` |
+| `noclawd skills list|install|remove|show` | Manage skills |
+| `noclawd mcp list|add|remove|status` | Manage MCP servers (Claude-style JSON) |
+| `noclawd git status` | Report branch, changed paths, and diff stat |
+| `noclawd git diff` | Show the working-tree diff |
+| `noclawd config` | Print effective configuration |
+| `noclawd version` | Show version |
+
+Global flags: `--model`, `--permission-mode auto|manual`, `--config <path>`.
+
+## Verification gates
+
+After every `run` or `chat` turn, a verification gate runs:
+
+1. **Tests** — auto-detects the project's test command (e.g. `pytest`) and runs
+   it. Exit 5 ("no tests collected") is not treated as a failure.
+2. **Git status** — reports the current branch, uncommitted changes, and diff
+   stat so the user can always see what changed.
+
+The gate produces a `VerificationReport` whose summary is appended to the final
+output. If a gate fails, the failure details are shown so the next turn can fix
+them.
+
+Planned in Phase 2 (see `noclawd/plan.md`): a `plan` command, gated
+`git commit`/`branch` with pre-commit hooks, and a lint gate.
+
+## Skills
+
+`noclawd skills install <url-or-path>` downloads and installs a skill into
+`.noclawd/skills/`. Skills are available to the agent via `load_skill`.
+
+`noclawd skills list` shows installed skills. `noclawd skills remove <name>`
+uninstalls one. `noclawd skills show <name>` prints the SKILL.md contents.
+
+## MCP
+
+`noclawd mcp add <name> <command> [-a arg]... [-e K=V]` persists a Claude-compatible
+`mcpServers` entry and connects immediately. Secrets go in `${ENV_VAR}` references,
+never literal values.
+
+`noclawd mcp list` shows configured servers. `noclawd mcp remove <name>` removes one.
+`noclawd mcp status` shows connection state.
+
+## Session / resume
+
+Every conversation is saved to `.noclawd/memory.db` (SQLite).
+`noclawd chat --resume` picks up the last session. `noclawd chat --new` starts
+a fresh one.
+
+## How it mirrors Claude Code
+
+- `run` ≈ `claude -p "task"`
+- `chat` ≈ `claude` interactive
+- `git status` / `git diff` ≈ Claude Code's read-only git awareness
+- verification gates ≈ Claude Code's test gates before delivery
+
+Planned: `plan` ≈ plan mode; gated `git commit` ≈ Claude Code's git
+integration with pre-commit hooks.

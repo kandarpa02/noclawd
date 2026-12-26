@@ -1,3 +1,6 @@
+# noclawd runtime directory (local config with API keys, SQLite session memory)
+.noclawd/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
