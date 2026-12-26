@@ -14,8 +14,8 @@ pip install -e .
 or run in place from a clone of the repository:
 
 ```bash
-git clone https://github.com/kandarpa02/unclawd.git
-cd unclawd
+git clone https://github.com/kandarpa02/noclawd.git
+cd noclawd
 pip install -e .
 python -m noclawd --help
 ```
