@@ -11,12 +11,17 @@ pip install -e .
 # mindchan pulls from the git requirements
 ```
 
-or run in place:
+or run in place from a clone of the repository:
 
 ```bash
-export PYTHONPATH=/home/kandarpa/openmachine
+git clone https://github.com/kandarpa02/unclawd.git
+cd unclawd
+pip install -e .
 python -m noclawd --help
 ```
+
+(You can also skip the install and point `PYTHONPATH` at the repo's root
+directory if you prefer to run straight from the checkout.)
 
 ## Configure
 
