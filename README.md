@@ -6,22 +6,41 @@ persistent session/resume via SQLite memory, verification gates, and git hooks.
 
 ## Install
 
+Prerequisites: Python 3.10+ and `git`.
+
 ```bash
+# 1. Clone and set up an isolated environment
+git clone https://github.com/kandarpa02/noclawd.git
+cd noclawd
+python3 -m venv .venv
+source .venv/bin/activate
+
+# 2. Install the Mindchan SDK (git-only dependency, not published on PyPI)
+pip install -r requirements.txt
+
+# 3. Install noclawd in editable mode (registers the `noclawd` CLI command)
 pip install -e .
-# mindchan pulls from the git requirements
+
+# 4. Verify the installation
+noclawd version
 ```
 
-or run in place from a clone of the repository:
+> Step 2 must come before step 3: `pyproject.toml` declares `mindchan` as a
+> dependency, and it is only available from the git source listed in
+> `requirements.txt`.
+
+### No-install option
+
+Prefer to run straight from the checkout? Install just the SDK and put the
+repo on your path:
 
 ```bash
 git clone https://github.com/kandarpa02/noclawd.git
 cd noclawd
-pip install -e .
+pip install -r requirements.txt
+export PYTHONPATH="$PWD"
 python -m noclawd --help
 ```
-
-(You can also skip the install and point `PYTHONPATH` at the repo's root
-directory if you prefer to run straight from the checkout.)
 
 ## Configure
 
