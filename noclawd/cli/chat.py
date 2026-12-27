@@ -101,6 +101,9 @@ def _slash(cfg: Any, client: Any, line: str, session_id: str) -> bool:
 
 async def _turn(client: Any, model: str, session_id: str, text: str) -> None:
     from noclawd.agent.tasks import make_compaction_observer, todo_session
+    from noclawd.agent.workflow import ensure_mcp_started
+
+    await ensure_mcp_started(client)
 
     # Bind the todo_write tool to this session and surface compaction. The
     # whole turn runs inside the binding so the contextvar is captured by the

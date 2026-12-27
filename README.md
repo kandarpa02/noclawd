@@ -57,7 +57,11 @@ Create `.noclawd/config.json` in your working directory (or pass `--config`):
 ```
 
 Env vars `MINDCHAN_BASE_URL`, `MINDCHAN_API_KEY`, `MINDCHAN_SKILLS_DIR`,
-`MINDCHAN_MCP_CONFIG_DIR` are honored as defaults.
+`MINDCHAN_MCP_CONFIG_DIR` are honored as defaults. By default, noclawd and
+Mindchan share `~/.mindchan/mcp.json` for MCP server configuration. Existing
+noclawd installations with MCP entries under `~/.noclawd/mcp.json` should move
+those entries to `~/.mindchan/mcp.json` or set `MINDCHAN_MCP_CONFIG_DIR` to the
+existing config directory.
 
 ## Commands
 
@@ -106,6 +110,33 @@ never literal values.
 
 `noclawd mcp list` shows configured servers. `noclawd mcp remove <name>` removes one.
 `noclawd mcp status` shows connection state.
+
+### MCP servers with older SDK APIs
+
+noclawd uses MCP SDK 2.x for the Mindchan client. MCP servers run as separate
+subprocesses and can use a different SDK version. For example,
+`cursor-control-mcp` uses the older `Server.list_tools()` API, which is not
+available in MCP 2.x. Keep the Mindchan environment on MCP 2.x and install
+this server in a dedicated environment constrained to MCP 1.x:
+
+```bash
+git clone https://github.com/ErwanLorteau/cursor-control-mcp.git \
+  "$HOME/.mindchan/mcp_servers/cursor-control-mcp"
+cd "$HOME/.mindchan/mcp_servers/cursor-control-mcp"
+python3 -m venv .venv
+.venv/bin/python -m pip install "mcp>=1.0.0,<2.0.0" ".[linux]"
+
+noclawd mcp add cursor-control \
+  "$HOME/.mindchan/mcp_servers/cursor-control-mcp/.venv/bin/python" \
+  --arg "$HOME/.mindchan/mcp_servers/cursor-control-mcp/src/cursor_control_mcp/server.py" \
+  --arg "$HOME/.mindchan/mcp_servers/cursor-control-mcp/config.yaml"
+noclawd mcp list
+```
+
+This isolates the server's MCP 1.x dependency; the Mindchan client continues
+using its own MCP SDK. On Linux, actual cursor/keyboard control requires a
+supported graphical display session. A headless session may still connect and
+advertise tools but cannot control the desktop.
 
 ## Session / resume
 

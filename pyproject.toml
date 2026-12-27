@@ -12,6 +12,7 @@ license = { text = "MIT" }
 authors = [{ name = "Kandarpa" }]
 dependencies = [
     "mindchan",
+    "mcp>=2.0.0,<3.0.0",
     "typer>=0.12",
     "rich",
     "openai>=1.40",

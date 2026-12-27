@@ -12,7 +12,7 @@ from typing import Any
 
 from mindchan.skills import (
     SkillManager,
-    list_skills,
+    SkillCatalog as MindchanSkillCatalog,
     personal_skills_dir,
 )
 from noclawd.agent.errors import NoclawdAgentError
@@ -57,12 +57,13 @@ def load_skill_catalog(config: Any | None = None) -> SkillCatalog:
         ``skills_dir``, that directory becomes the catalog root; otherwise
         the personal skills directory is used.
     """
-    raw = list_skills()
     root = personal_skills_dir()
     if config is not None:
         skills_dir = getattr(config, "skills_dir", None)
         if skills_dir:
             root = Path(skills_dir)
+    raw_catalog = MindchanSkillCatalog(personal_dir=root)
+    raw = [entry.as_dict() for entry in raw_catalog.entries()]
     return SkillCatalog(skills=raw, root=root)
 
 

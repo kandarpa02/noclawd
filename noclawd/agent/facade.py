@@ -18,6 +18,9 @@ from .events import AgentEvent, AgentState, EventKind, EventLog
 from .workflow import build_client, run_task
 
 
+_calls: dict[str, Any] = {}
+
+
 def create_agent(
     config: NoclawdConfig | None = None,
     *,

@@ -39,9 +39,9 @@ def build_dynamic_instructions(config: NoclawdConfig):
 
     def _instructions(_context: Any, _agent: Any) -> str:
         if not custom:
-            return build_instructions()
+            return build_instructions(config.workspace)
         if append:
-            return f"{build_instructions()}\n\n# Custom instructions\n{custom}"
+            return f"{build_instructions(config.workspace)}\n\n# Custom instructions\n{custom}"
         return custom
 
     return _instructions
@@ -64,6 +64,18 @@ def _make_terminal_approval():
         return answer in ("y", "yes")
 
     return _handler
+
+
+async def ensure_mcp_started(client: MindchanClient) -> None:
+    """Start configured MCP servers once before the SDK builds agent tools."""
+    manager = getattr(client, "mcp_manager", None)
+    if manager is None:
+        return
+    try:
+        await manager.start_all()
+    except Exception:
+        # Individual server failures are handled by MCPManager.start_all.
+        return
 
 
 def build_client(
@@ -126,6 +138,8 @@ async def run_task(
     are executed after the agent completes, and the resulting report is
     appended to the final output so evidence is always visible.
     """
+    await ensure_mcp_started(client)
+
     # Bind the todo_write tool to this session so the model's task list lands
     # in the bucket the user is driving, and surface context compaction. The
     # whole turn (setup + stream consumption) runs inside the binding so the

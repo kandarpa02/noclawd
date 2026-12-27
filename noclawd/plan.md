@@ -77,10 +77,10 @@
 - [x] Context compaction & memory
 
 ### Phase 3: Skills & MCP (Week 3)
-- [ ] Native Claude/OpenClaw skill loading
-- [ ] MCP client integration
-- [ ] Skill discovery & invocation
-- [ ] Project instruction auto-load
+- [x] Native Claude/OpenClaw skill loading
+- [x] MCP client integration
+- [x] Skill discovery & invocation
+- [x] Project instruction auto-load
 - [x] Custom system prompt / agent identity (`--system-prompt`, `--append`, `MINDCHAN_SYSTEM_PROMPT`)
 
 ### Phase 4: Subagents & Orchestration (Week 4)

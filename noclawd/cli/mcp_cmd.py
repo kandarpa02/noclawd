@@ -6,6 +6,7 @@ Registered onto the ``mcp`` Typer app in :mod:`noclawd.cli.main`.
 from __future__ import annotations
 
 import asyncio
+import json
 from typing import Optional
 
 import typer
@@ -72,3 +73,27 @@ def register(app: typer.Typer) -> None:
             return
         for s in statuses:
             print(f"  - {s.get('name')}: {s.get('state', s.get('status', 'unknown'))}")
+
+    @app.command("export")
+    def export_cmd(name: Optional[str] = typer.Argument(None, help="Optional server name to export. If omitted, exports all servers.")) -> None:
+        """Export MCP server configuration as JSON.
+
+        If a server name is given, only that server's config is exported.
+        Otherwise, all configured servers are exported as a JSON array.
+        The output can be re-imported with ``noclawd mcp add`` commands or
+        piped to a file for later use.
+        """
+        from noclawd.mcp import list_servers
+
+        servers = list_servers(None)
+
+        if name:
+            # Find the named server
+            server = next((s for s in servers if s.get("name") == name), None)
+            if server is None:
+                raise typer.Exit(f"MCP server {name!r} not found in configuration.")
+            # Export just that one server as a JSON object
+            print(json.dumps(server, indent=2))
+        else:
+            # Export all servers as a JSON array
+            print(json.dumps(servers, indent=2))

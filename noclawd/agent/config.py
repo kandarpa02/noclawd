@@ -35,7 +35,12 @@ def default_mcp_config_dir() -> Path:
     env = os.environ.get("MINDCHAN_MCP_CONFIG_DIR")
     if env:
         return Path(env).expanduser()
-    return Path.home() / ".noclawd"
+    return Path.home() / ".mindchan"
+
+
+def load(path: str | Path | None = None) -> "NoclawdConfig":
+    """Load noclawd configuration from a JSON file or defaults."""
+    return NoclawdConfig.load(path)
 
 
 @dataclass
@@ -70,6 +75,13 @@ class NoclawdConfig:
     def __post_init__(self) -> None:
         if self.mcp_config_dir is None:
             self.mcp_config_dir = default_mcp_config_dir()
+        else:
+            self.mcp_config_dir = Path(self.mcp_config_dir).expanduser()
+        if self.skills_dir is not None:
+            self.skills_dir = Path(self.skills_dir).expanduser()
+        if self.storage_path is not None:
+            self.storage_path = Path(self.storage_path).expanduser()
+        self.workspace = str(Path(self.workspace).expanduser())
         if self.base_url is None:
             self.base_url = os.getenv("MINDCHAN_BASE_URL")
         if self.api_key is None:
