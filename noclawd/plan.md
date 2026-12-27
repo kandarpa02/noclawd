@@ -81,6 +81,7 @@
 - [ ] MCP client integration
 - [ ] Skill discovery & invocation
 - [ ] Project instruction auto-load
+- [x] Custom system prompt / agent identity (`--system-prompt`, `--append`, `MINDCHAN_SYSTEM_PROMPT`)
 
 ### Phase 4: Subagents & Orchestration (Week 4)
 - [ ] Delegation manager with filtered tools

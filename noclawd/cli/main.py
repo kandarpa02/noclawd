@@ -52,12 +52,24 @@ def root(
         "--permission-mode",
         help="auto | manual. Manual prompts before high/medium-risk actions.",
     ),
+    system_prompt: Optional[str] = typer.Option(
+        None,
+        "--system-prompt",
+        help="Custom system prompt text. Replaces the built-in agent instructions.",
+    ),
+    system_prompt_append: bool = typer.Option(
+        False,
+        "--append",
+        help="Layer --system-prompt on top of the built-in instructions instead of replacing them.",
+    ),
 ) -> None:
-    """Global options (config file, model, permission mode)."""
+    """Global options (config, model, permission mode, system prompt)."""
     ctx.obj = {
         "config_path": config_path,
         "model": model,
         "permission_mode": permission_mode,
+        "system_prompt": system_prompt,
+        "system_prompt_append": system_prompt_append,
     }
 
 
@@ -69,6 +81,8 @@ def _opts(ctx: typer.Context) -> dict:
     return {
         "model": (ctx.obj or {}).get("model"),
         "permission_mode": (ctx.obj or {}).get("permission_mode"),
+        "system_prompt": (ctx.obj or {}).get("system_prompt"),
+        "system_prompt_append": (ctx.obj or {}).get("system_prompt_append"),
     }
 
 
@@ -108,7 +122,11 @@ def run_cmd(
 
     async def _go() -> None:
         runtime = build_runtime(
-            cfg, model=model, permission_mode=opts.get("permission_mode")
+            cfg,
+            model=model,
+            permission_mode=opts.get("permission_mode"),
+            system_prompt=opts.get("system_prompt"),
+            system_prompt_append=opts.get("system_prompt_append"),
         )
         try:
             final = await run_task(
@@ -158,6 +176,8 @@ def chat_cmd(
             model=opts.get("model"),
             session_id=sid,
             permission_mode=opts.get("permission_mode"),
+            system_prompt=opts.get("system_prompt"),
+            system_prompt_append=opts.get("system_prompt_append"),
         )
     except ValueError as exc:
         typer.secho(f"Config error: {exc}", fg="red", err=True)

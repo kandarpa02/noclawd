@@ -126,9 +126,17 @@ async def _turn(client: Any, model: str, session_id: str, text: str) -> None:
 
 
 def interactive_loop(cfg: Any, model: str | None, session_id: str,
-                     permission_mode: str | None) -> None:
+                     permission_mode: str | None,
+                     system_prompt: str | None = None,
+                     system_prompt_append: bool | None = None) -> None:
     """Run the blocking interactive REPL."""
-    runtime = build_runtime(cfg, model=model, permission_mode=permission_mode)
+    runtime = build_runtime(
+        cfg,
+        model=model,
+        permission_mode=permission_mode,
+        system_prompt=system_prompt,
+        system_prompt_append=system_prompt_append,
+    )
     print(BANNER)
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)

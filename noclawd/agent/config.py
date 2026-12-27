@@ -3,7 +3,7 @@
 Precedence (highest first):
 1. Explicit arguments
 2. `.noclawd/config.json` in the working directory
-3. Environment variables (MINDCHAN_BASE_URL, MINDCHAN_API_KEY, MINDCHAN_SKILLS_DIR, MINDCHAN_MCP_CONFIG_DIR)
+3. Environment variables (MINDCHAN_BASE_URL, MINDCHAN_API_KEY, MINDCHAN_SKILLS_DIR, MINDCHAN_MCP_CONFIG_DIR, MINDCHAN_SYSTEM_PROMPT)
 4. Defaults
 
 The config file supports Claude-Code-style overrides such as:
@@ -57,6 +57,15 @@ class NoclawdConfig:
     # older items into a summary. None => the SDK default (100_000) or the
     # MINDCHAN_CONTEXT_COMPACTION_THRESHOLD_TOKENS environment variable.
     compact_threshold: int | None = None
+    # Custom system prompt text. None => the default noclawd instructions
+    # are used unchanged. A non-empty string is used as the system prompt;
+    # whether it replaces or is appended to the defaults is decided by
+    # ``system_prompt_append``.
+    system_prompt: str | None = None
+    # When True and ``system_prompt`` is set, the custom text is appended to
+    # (layered on top of) the default instructions. When False (default),
+    # the custom text fully replaces the defaults.
+    system_prompt_append: bool = False
 
     def __post_init__(self) -> None:
         if self.mcp_config_dir is None:
@@ -65,6 +74,10 @@ class NoclawdConfig:
             self.base_url = os.getenv("MINDCHAN_BASE_URL")
         if self.api_key is None:
             self.api_key = os.getenv("MINDCHAN_API_KEY")
+        if self.system_prompt is None:
+            self.system_prompt = os.getenv("MINDCHAN_SYSTEM_PROMPT")
+        if self.system_prompt is None:
+            self.system_prompt = os.getenv("MINDCHAN_SYSTEM_PROMPT")
 
     # ------------------------------------------------------------------
     # Loading

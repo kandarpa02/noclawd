@@ -18,16 +18,33 @@ from .tasks import make_compaction_observer, todo_session
 from .verification import run_verification_gates
 
 
-def _dynamic_instructions(_context: Any, _agent: Any) -> str:
-    """Per-turn system prompt: noclawd identity + live skill catalog.
+def build_dynamic_instructions(config: NoclawdConfig):
+    """Return the per-turn system-prompt callback for a configured client.
 
-    Built self-contained (no Mindchan identity files) so noclawd answers
-    "who are you?" as noclawd, not the raw model. The skill catalog is
-    recomputed every turn, so a skill installed/created mid-session is
-    discoverable immediately while provider prompt caching is preserved
-    when the catalog text is unchanged.
+    Behaviour is driven by ``config.system_prompt`` (the custom text) and
+    ``config.system_prompt_append`` (how it is applied):
+
+    - no custom text               -> the default noclawd instructions only.
+    - text + ``append`` is False  -> the text fully replaces the defaults.
+    - text + ``append`` is True   -> the text is layered on top of the
+      defaults, so built-in behaviour is kept and extended.
+
+    Returned as a callback ``(context, agent) -> str`` so the skill catalog
+    is recomputed every turn (a skill installed/created mid-session is
+    discoverable immediately) while provider prompt caching is preserved when
+    the resulting text is unchanged.
     """
-    return build_instructions()
+    custom = (config.system_prompt or "").strip()
+    append = config.system_prompt_append and bool(custom)
+
+    def _instructions(_context: Any, _agent: Any) -> str:
+        if not custom:
+            return build_instructions()
+        if append:
+            return f"{build_instructions()}\n\n# Custom instructions\n{custom}"
+        return custom
+
+    return _instructions
 
 
 def _make_terminal_approval():
@@ -61,6 +78,9 @@ def build_client(
     - Personal skills come from config.skills_dir or ~/.mindchan/skills.
     - MCP servers load from config.mcp_config_dir (Claude-style JSON).
     - Manual permission mode gets a terminal y/N approval prompt.
+    - A custom ``config.system_prompt`` replaces or (with
+      ``config.system_prompt_append``) layers on top of the default per-turn
+      system instructions.
     """
     mode = permission_mode or config.permission_mode
     os.environ.setdefault("MINDCHAN_WORKSPACE", config.workspace)
@@ -86,7 +106,7 @@ def build_client(
         if interactive_approvals and mode == "manual"
         else None,
     )
-    client.instructions = _dynamic_instructions
+    client.instructions = build_dynamic_instructions(config)
     return client
 
 
