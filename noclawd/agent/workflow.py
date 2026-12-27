@@ -14,6 +14,7 @@ from mindchan.mcp import MCPManager
 
 from .config import NoclawdConfig
 from .prompts import build_instructions
+from .tasks import make_compaction_observer, todo_session
 from .verification import run_verification_gates
 
 
@@ -65,6 +66,12 @@ def build_client(
     os.environ.setdefault("MINDCHAN_WORKSPACE", config.workspace)
     if config.skills_dir is not None:
         os.environ["MINDCHAN_SKILLS_DIR"] = str(config.skills_dir)
+    # The SDK reads the context-compaction threshold from the environment at
+    # chat time; apply an explicit config override so /compact reflects it.
+    if config.compact_threshold is not None:
+        os.environ["MINDCHAN_CONTEXT_COMPACTION_THRESHOLD_TOKENS"] = str(
+            config.compact_threshold
+        )
 
     client = MindchanClient(
         base_url=config.base_url,
@@ -99,35 +106,41 @@ async def run_task(
     are executed after the agent completes, and the resulting report is
     appended to the final output so evidence is always visible.
     """
-    result = await client.chat_box(
-        model,
-        message,
-        session_id=session_id,
-        user_id=user_id,
-    )
-    async for event in result.stream_events():
-        if not client.verbose:
-            continue
-        etype = event.type
-        if etype == "raw_response_event":
-            from openai.types.responses import ResponseTextDeltaEvent
+    # Bind the todo_write tool to this session so the model's task list lands
+    # in the bucket the user is driving, and surface context compaction. The
+    # whole turn (setup + stream consumption) runs inside the binding so the
+    # contextvar is captured by the SDK's streamed run task.
+    async with todo_session(session_id):
+        result = await client.chat_box(
+            model,
+            message,
+            session_id=session_id,
+            user_id=user_id,
+            on_compaction=make_compaction_observer(),
+        )
+        async for event in result.stream_events():
+            if not client.verbose:
+                continue
+            etype = event.type
+            if etype == "raw_response_event":
+                from openai.types.responses import ResponseTextDeltaEvent
 
-            if isinstance(event.data, ResponseTextDeltaEvent):
-                print(event.data.delta, end="", flush=True)
-        elif etype == "run_item_stream_event":
-            item_type = event.item.type
-            if item_type == "tool_call_item":
-                print(f"\n[tool] {event.item.raw_item.name}()", flush=True)
-            elif item_type == "tool_call_output_item":
-                print(f"[result] {event.item.output[:200]}", flush=True)
+                if isinstance(event.data, ResponseTextDeltaEvent):
+                    print(event.data.delta, end="", flush=True)
+            elif etype == "run_item_stream_event":
+                item_type = event.item.type
+                if item_type == "tool_call_item":
+                    print(f"\n[tool] {event.item.raw_item.name}()", flush=True)
+                elif item_type == "tool_call_output_item":
+                    print(f"[result] {event.item.output[:200]}", flush=True)
 
-    output = result.final_output
+        output = result.final_output
 
-    if verify:
-        ws = workspace or os.environ.get("MINDCHAN_WORKSPACE", ".")
-        report = run_verification_gates(ws)
-        output = f"{output}\n{report.summary()}"
-        if not report.ok and report.failures:
-            print(report.summary(), flush=True)
+        if verify:
+            ws = workspace or os.environ.get("MINDCHAN_WORKSPACE", ".")
+            report = run_verification_gates(ws)
+            output = f"{output}\n{report.summary()}"
+            if not report.ok and report.failures:
+                print(report.summary(), flush=True)
 
     return output

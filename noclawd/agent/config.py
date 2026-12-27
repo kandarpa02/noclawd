@@ -53,6 +53,10 @@ class NoclawdConfig:
     extra_instructions: str | None = None
     verbose: bool = False
     max_turns: int | None = None
+    # Context compaction: max estimated context tokens before the SDK folds
+    # older items into a summary. None => the SDK default (100_000) or the
+    # MINDCHAN_CONTEXT_COMPACTION_THRESHOLD_TOKENS environment variable.
+    compact_threshold: int | None = None
 
     def __post_init__(self) -> None:
         if self.mcp_config_dir is None:

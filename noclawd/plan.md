@@ -70,11 +70,11 @@
 - [x] Permission/approval integration
 
 ### Phase 2: Engineering Workflow (Week 2)
-- [ ] ProblemFrame prompts for each request type
-- [ ] Verification enforcement (tests before finalize)
-- [ ] Git awareness hooks (status, diff, branch)
-- [ ] Task management (todo_write integration)
-- [ ] Context compaction & memory
+- [x] ProblemFrame prompts for each request type
+- [x] Verification enforcement (tests before finalize)
+- [x] Git awareness hooks (status, diff, branch)
+- [x] Task management (todo_write integration)
+- [x] Context compaction & memory
 
 ### Phase 3: Skills & MCP (Week 3)
 - [ ] Native Claude/OpenClaw skill loading

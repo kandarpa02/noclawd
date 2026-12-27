@@ -14,7 +14,8 @@ from .runtime import build_runtime
 
 BANNER = (
     "noclawd — interactive coding agent\n"
-    "Type a message to start. Slash commands: /skills /mcp /clear /exit\n"
+    "Type a message to start. Slash commands:\n"
+    "  /skills /mcp /todos /compact /clear /exit\n"
     "Exit with /exit, Ctrl-D, or Ctrl-C."
 )
 
@@ -35,7 +36,7 @@ def _print_event(event: Any, etype: str) -> None:
             print(f"[result] {snippet}", flush=True)
 
 
-def _slash(cfg: Any, client: Any, line: str) -> bool:
+def _slash(cfg: Any, client: Any, line: str, session_id: str) -> bool:
     """Handle a slash command. Return True to exit the loop."""
     import json
 
@@ -45,6 +46,29 @@ def _slash(cfg: Any, client: Any, line: str) -> bool:
         return True
     if cmd == "/clear":
         print("[cleared session context]")
+        return False
+    if cmd == "/todos":
+        from noclawd.agent.tasks import render_todos
+
+        print(render_todos(session_id))
+        return False
+    if cmd == "/compact":
+        from noclawd.agent.tasks import (
+            effective_compaction_threshold,
+            list_compaction_checkpoints,
+        )
+
+        threshold = effective_compaction_threshold()
+        checkpoints = list_compaction_checkpoints(client, session_id, "local")
+        print(f"Context compaction: threshold = {threshold} tokens")
+        if not checkpoints:
+            print("No compaction checkpoints stored for this session yet.")
+        for index, checkpoint in enumerate(checkpoints, start=1):
+            print(
+                f"  #{index} {checkpoint.get('source_item_count', '?')} items "
+                f"-> ~{checkpoint.get('tokens_before', '?')} "
+                f"(was ~{checkpoint.get('tokens_after', '?')})"
+            )
         return False
     if cmd == "/skills":
         from noclawd.skills import load_skill_catalog
@@ -68,7 +92,7 @@ def _slash(cfg: Any, client: Any, line: str) -> bool:
                 print(f"  - {s['name']} ({status}) cmd={s.get('command')}")
         return False
     if cmd.startswith("/"):
-        print(f"Unknown command {cmd!r}. Try /skills /mcp /clear /exit")
+        print(f"Unknown command {cmd!r}. Try /skills /mcp /todos /compact /clear /exit")
     else:
         # Not a slash command — treat as a normal message fallback.
         return False
@@ -76,22 +100,29 @@ def _slash(cfg: Any, client: Any, line: str) -> bool:
 
 
 async def _turn(client: Any, model: str, session_id: str, text: str) -> None:
-    result = await client.chat_box(
-        model,
-        text,
-        session_id=session_id,
-        user_id="local",
-        instructions=None,
-        max_turns=None,
-    )
-    # The SDK returns a *streaming* result. The run loop's cleanup (context
-    # managers, hook tasks) only completes when the stream is fully drained,
-    # so always consume it — otherwise pending tasks leak into shutdown and
-    # trigger "different Context" errors when the event loop closes.
-    async for event in result.stream_events():
-        _print_event(event, event.type)
-    print()  # newline after streamed text
-    _ = result.final_output
+    from noclawd.agent.tasks import make_compaction_observer, todo_session
+
+    # Bind the todo_write tool to this session and surface compaction. The
+    # whole turn runs inside the binding so the contextvar is captured by the
+    # SDK's streamed run task.
+    async with todo_session(session_id):
+        result = await client.chat_box(
+            model,
+            text,
+            session_id=session_id,
+            user_id="local",
+            instructions=None,
+            max_turns=None,
+            on_compaction=make_compaction_observer(),
+        )
+        # The SDK returns a *streaming* result. The run loop's cleanup (context
+        # managers, hook tasks) only completes when the stream is fully drained,
+        # so always consume it — otherwise pending tasks leak into shutdown and
+        # trigger "different Context" errors when the event loop closes.
+        async for event in result.stream_events():
+            _print_event(event, event.type)
+        print()  # newline after streamed text
+        _ = result.final_output
 
 
 def interactive_loop(cfg: Any, model: str | None, session_id: str,
@@ -111,7 +142,7 @@ def interactive_loop(cfg: Any, model: str | None, session_id: str,
             if not line:
                 continue
             if line.startswith("/"):
-                if _slash(cfg, runtime.client, line):
+                if _slash(cfg, runtime.client, line, session_id):
                     break
                 continue
             try:
